@@ -1,0 +1,193 @@
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { switchMap, map } from 'rxjs';
+import { ApiService } from '../core/api.service';
+import { Query, errMsg } from '../core/query';
+import { centsToInput, formatCents, parseToCents } from '../core/money';
+import type { AdminMenuItem } from '../core/models';
+import { ErrorBox, ErrAria, Field, Loading } from '../shared/feedback';
+
+@Component({
+  selector: 'app-item-editor',
+  imports: [ReactiveFormsModule, Field, ErrAria],
+  template: `
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="card mb-5 p-4" [attr.aria-label]="item() ? 'Editar ' + item()!.name : 'Novo prato'">
+      <h2 class="mb-3 text-xl font-bold">{{ item() ? 'Editar prato' : 'Novo prato' }}</h2>
+      <app-field fieldId="mi-name" label="Nome" [error]="errs().name">
+        <input id="mi-name" formControlName="name" class="field" [appErr]="errs().name" />
+      </app-field>
+      <app-field fieldId="mi-desc" label="Descrição">
+        <textarea id="mi-desc" formControlName="description" class="field" rows="2"></textarea>
+      </app-field>
+      <app-field fieldId="mi-price" label="Preço (R$)" [error]="errs().price">
+        <input id="mi-price" formControlName="price" class="field" inputmode="decimal" [appErr]="errs().price" />
+      </app-field>
+      <div class="mb-4">
+        <label for="mi-photo" class="label">Foto</label>
+        @if (photoUrl()) {
+          <img [src]="photoUrl()" alt="Foto atual do prato" class="mb-2 h-32 w-full rounded-xl object-cover" />
+        }
+        <input id="mi-photo" type="file" accept="image/*" class="field" (change)="onFile($event)" />
+        @if (uploading()) {
+          <p role="status" class="mt-1 text-base">Enviando foto...</p>
+        }
+        @if (uploadError()) {
+          <p role="alert" class="err">⚠ {{ uploadError() }}</p>
+        }
+      </div>
+      @if (saveError()) {
+        <p role="alert" class="err mb-3">⚠ {{ saveError() }}</p>
+      }
+      <div class="grid grid-cols-2 gap-3">
+        <button type="submit" class="btn btn-primary" [disabled]="saving() || uploading()">{{ saving() ? 'Salvando...' : 'Salvar' }}</button>
+        <button type="button" class="btn btn-secondary" (click)="closed.emit()">Cancelar</button>
+      </div>
+    </form>
+  `,
+})
+export class ItemEditor implements OnInit {
+  readonly item = input<AdminMenuItem | null>(null);
+  readonly saved = output<void>();
+  readonly closed = output<void>();
+  private api = inject(ApiService);
+
+  protected form = new FormGroup({
+    name: new FormControl('', { nonNullable: true }),
+    description: new FormControl('', { nonNullable: true }),
+    price: new FormControl('', { nonNullable: true }),
+  });
+  protected photoUrl = signal<string | null>(null);
+  protected errs = signal<{ name?: string; price?: string }>({});
+  protected uploading = signal(false);
+  protected uploadError = signal('');
+  protected saving = signal(false);
+  protected saveError = signal('');
+
+  ngOnInit() {
+    const it = this.item();
+    if (it) {
+      this.form.setValue({ name: it.name, description: it.description ?? '', price: centsToInput(it.priceCents) });
+      this.photoUrl.set(it.photoUrl);
+    }
+  }
+
+  onFile(ev: Event) {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    this.uploading.set(true);
+    this.uploadError.set('');
+    const type = file.type || 'image/jpeg';
+    this.api
+      .requestPhotoUpload(type)
+      .pipe(switchMap((r) => this.api.putPhoto(r.uploadUrl, file).pipe(map(() => r.photoUrl))))
+      .subscribe({
+        next: (url) => {
+          this.photoUrl.set(url);
+          this.uploading.set(false);
+        },
+        error: (e) => {
+          this.uploading.set(false);
+          this.uploadError.set(errMsg(e) || 'Não foi possível enviar a foto. Tente de novo.');
+        },
+      });
+  }
+
+  submit() {
+    const v = this.form.getRawValue();
+    const next: { name?: string; price?: string } = {};
+    if (v.name.trim().length < 2) next.name = 'Informe o nome do prato.';
+    if (Number.isNaN(parseToCents(v.price))) next.price = 'Informe o preço, por exemplo 22,00.';
+    this.errs.set(next);
+    if (next.name || next.price) return;
+    const body = { name: v.name.trim(), description: v.description.trim(), priceCents: parseToCents(v.price), photoUrl: this.photoUrl() };
+    const it = this.item();
+    this.saving.set(true);
+    this.saveError.set('');
+    (it ? this.api.updateMenuItem(it.id, body) : this.api.createMenuItem({ ...body, availableToday: true })).subscribe({
+      next: () => this.saved.emit(),
+      error: (e) => {
+        this.saving.set(false);
+        this.saveError.set(errMsg(e));
+      },
+    });
+  }
+}
+
+@Component({
+  selector: 'app-admin-menu-page',
+  imports: [ItemEditor, ErrorBox, Loading],
+  template: `
+    <div class="flex items-end justify-between gap-3">
+      <h1 class="text-2xl font-bold">Cardápio do dia</h1>
+      <button type="button" class="btn btn-primary" (click)="editing.set('new')">+ Novo prato</button>
+    </div>
+    <p class="mt-1 text-base text-neutral-300" aria-live="polite">{{ on() }} prato(s) disponível(is) hoje. Toque no botão para ligar ou desligar.</p>
+    <div class="mt-4">
+      @if (editing(); as ed) {
+        @for (k of [ed === 'new' ? 'new' : ed.id]; track k) {
+          <app-item-editor [item]="ed === 'new' ? null : ed" (closed)="editing.set(null)" (saved)="editing.set(null); q.load()" />
+        }
+      }
+    </div>
+    @if (q.loading()) {
+      <app-loading />
+    }
+    @if (q.error(); as e) {
+      <app-error-box [message]="e" (retry)="q.load()" />
+    }
+    @if (actionError()) {
+      <p role="alert" class="err mb-3">⚠ {{ actionError() }}</p>
+    }
+    <ul class="grid gap-3">
+      @for (i of q.data(); track i.id) {
+        <li class="card flex gap-3 p-3">
+          @if (i.photoUrl) {
+            <img [src]="i.photoUrl" alt="" class="h-20 w-20 shrink-0 rounded-xl object-cover" />
+          } @else {
+            <div class="h-20 w-20 shrink-0 rounded-xl bg-black/40" aria-hidden="true"></div>
+          }
+          <div class="min-w-0 flex-1">
+            <p class="text-lg font-bold">{{ i.name }}</p>
+            <p class="text-base text-accent">{{ money(i.priceCents) }}</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" role="switch" [attr.aria-checked]="i.availableToday" [attr.aria-label]="i.name + ' disponível hoje'"
+                class="btn" [class]="i.availableToday ? 'btn-primary' : 'btn-secondary'" (click)="toggle(i)">
+                {{ i.availableToday ? '✓ Disponível' : '✕ Indisponível' }}
+              </button>
+              <button type="button" class="btn btn-secondary" [attr.aria-label]="'Editar ' + i.name" (click)="editing.set(i)">Editar</button>
+              <button type="button" class="btn btn-danger" [attr.aria-label]="'Excluir ' + i.name" (click)="remove(i)">Excluir</button>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  `,
+})
+export class AdminMenuPage implements OnInit {
+  private api = inject(ApiService);
+  protected q = new Query(() => this.api.listMenuItems());
+  protected editing = signal<AdminMenuItem | 'new' | null>(null);
+  protected actionError = signal('');
+  protected money = formatCents;
+  protected on = computed(() => this.q.data()?.filter((i) => i.availableToday).length ?? 0);
+
+  ngOnInit() {
+    this.q.load();
+  }
+
+  toggle(i: AdminMenuItem) {
+    const on = !i.availableToday;
+    this.q.data.update((l) => l?.map((x) => (x.id === i.id ? { ...x, availableToday: on } : x)));
+    this.api.setAvailability(i.id, on).subscribe({
+      next: () => this.q.load(),
+      error: (e) => {
+        this.actionError.set(errMsg(e));
+        this.q.load();
+      },
+    });
+  }
+  remove(i: AdminMenuItem) {
+    if (!window.confirm(`Excluir "${i.name}"?`)) return;
+    this.api.deleteMenuItem(i.id).subscribe({ next: () => this.q.load(), error: (e) => this.actionError.set(errMsg(e)) });
+  }
+}

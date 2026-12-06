@@ -25,7 +25,7 @@ Fora do escopo: pagamento online (Pix/cartão), API oficial do WhatsApp Business
 - Clientes: abrem o link vindo do WhatsApp no celular; NÃO criam conta.
 
 ## Stack (decidida)
-- Monorepo pnpm: `apps/web` (React + Vite + TypeScript), `apps/api` (NestJS + TypeScript).
+- Monorepo pnpm: `apps/web` (**Angular** + TypeScript — padrão principal autorizado pela disciplina; migrado de React), `apps/api` (NestJS + TypeScript, tecnologia de apoio).
 - Infra alvo: AWS (S3+CloudFront, API Gateway + Lambda, Cognito só para a equipe) + PostgreSQL no Neon. Deploy NÃO é escopo agora: tudo precisa rodar localmente.
 - Dev local: Postgres via `docker-compose` ou `DATABASE_URL` do Neon; auth do admin com `DEV_AUTH_BYPASS=true` em dev, validação de JWT do Cognito (JWKS) em produção.
 - ORM sugerido: Drizzle (ou Prisma, decisão do agente de back, avisar o main).
