@@ -44,7 +44,7 @@ import { CartPanel } from './cart-panel';
                 <div class="p-4">
                   <div class="flex items-start justify-between gap-3">
                     <h2 class="text-xl font-bold">{{ item.name }}</h2>
-                    <p class="text-xl font-bold text-accent whitespace-nowrap">{{ money(item.priceCents) }}</p>
+                    <p class="rounded-lg bg-accent px-3 py-1 text-2xl font-extrabold text-black whitespace-nowrap" [attr.aria-label]="'Preço: ' + money(item.priceCents)">{{ money(item.priceCents) }}</p>
                   </div>
                   <p class="mt-1 text-base text-neutral-300">{{ item.description }}</p>
                   <div class="mt-4 flex items-center gap-3">
