@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'test/**', 'fix/**', 'ci/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mara
+          POSTGRES_PASSWORD: mara
+          POSTGRES_DB: mara
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mara"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: API - checagem de tipos
+        run: pnpm --filter api typecheck
+      - name: API - testes unitários e de integração (com cobertura)
+        run: pnpm --filter api exec jest --coverage --coverageReporters=text-summary
+      - name: Front - testes unitários
+        run: pnpm --filter web test
+      - name: Front - build de produção
+        run: pnpm --filter web build
