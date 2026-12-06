@@ -1,4 +1,4 @@
-# Dona Mara — Contexto do projeto
+# mara-manager — Contexto do projeto (cliente: Restaurante Dona Mara)
 
 Projeto acadêmico (Projeto de Software, Experiência Prática 1) feito para um parceiro real:
 **Restaurante Dona Mara** (marmitex), Rua Jacinto Franco Amaral, 100, Riviera, Betim/MG.

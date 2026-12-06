@@ -1,4 +1,4 @@
-# Contrato da API (v0 — rascunho inicial do main)
+# Contrato da API (v1 — implementado pelo backend)
 
 Dono: agente de backend. Mudanças: o backend avisa o main, que repassa ao frontend. Frontend: pode propor ajustes via main.
 
@@ -50,3 +50,34 @@ O front redireciona o cliente para `whatsappUrl` (mensagem pronta: número do pe
 ## Admin — funcionários
 - `GET/POST /api/admin/employees` `{ name, role, monthlySalaryCents }` · `PATCH /:id` · `DELETE /:id`
 - `GET/POST /api/admin/employees/:id/payments` `{ amountCents, paidAt, reference?, note? }`
+
+---
+
+## Detalhes da v1 (implementação)
+
+**Erros**: sempre `{ statusCode, message, errors? }`. Validação → 400 `message: "Validation failed"`, `errors: string[]` (ex. `"items.0.qty: qty must not be less than 1"`). Regra de negócio inválida → 400; transição de status inválida → 409; não encontrado → 404; sem token → 401; rate limit → 429. Campos desconhecidos no body → 400.
+
+**Público**
+- Menu: `date` no fuso America/Sao_Paulo; `isOpen = false` se não houver item disponível (ou `MENU_FORCE_CLOSED=true`). `photoUrl` pode ser `null`.
+- `POST /public/orders`: `customerPhone` aceita dígitos/`+ ( ) -`/espaço (8-20); `qty` inteiro 1..100; até 50 itens; `address` ignorado em PICKUP. Rate limit: 60 req/min/IP em `/public/*` e 10 pedidos/min/IP.
+- `whatsappUrl` = `https://wa.me/<RESTAURANT_WHATSAPP>?text=<mensagem codificada>`; mensagem: `*Pedido #N*`, cliente, `2x Item - R$ 44,00`, `*Total*`, `Entrega: <endereço>` ou `Retirada no local`, `Obs:`.
+
+**Admin — cardápio**
+- Item: `{ id, name, description, priceCents, photoUrl, availableToday, sortOrder, createdAt }`. `POST` exige `name`, `priceCents` (int >= 0); opcionais `description`, `photoUrl` (URL), `availableToday` (default false), `sortOrder`. `PATCH` aceita qualquer subconjunto. `DELETE` → 204 (pedidos antigos mantêm nome/preço).
+- `POST /admin/menu-items/:id/availability` → 200 com o item atualizado.
+- `POST /admin/uploads/photo` `{ contentType: image/jpeg|image/png|image/webp }` → `{ uploadUrl, photoUrl }`. O front faz `PUT uploadUrl` com o binário e `Content-Type` igual (máx 5 MB) e depois grava `photoUrl` no item. Em dev (sem `S3_BUCKET`) o `uploadUrl` é `http://localhost:3000/api/admin/uploads/local/<uuid>.<ext>` (**exige o header Authorization como as demais rotas admin**; em bypass não precisa) e a foto é servida em `/uploads/<arquivo>`. Com `S3_BUCKET` o `uploadUrl` é pré-assinado do S3 (PUT direto, sem Authorization).
+
+**Admin — pedidos**
+- `GET /admin/orders?date=YYYY-MM-DD&status=` — `date` default = hoje (America/Sao_Paulo); mais recentes primeiro.
+- Transições permitidas: `RECEIVED→PREPARING→OUT_FOR_DELIVERY→DELIVERED`; `PREPARING→DELIVERED` direto só para `PICKUP`; `CANCELED` a partir de qualquer estado não final; `DELIVERED`/`CANCELED` são finais. Inválida → 409.
+- `PATCH status` e `PATCH payment` devolvem o pedido completo (com `items`). `paymentMethod` é opcional (se omitido, mantém o anterior).
+- **Pagamento → financeiro**: `paymentStatus=PAID` cria exatamente 1 transação INCOME (`category: "Vendas"`, valor = total do pedido, `description: "Pedido #N (R$ ...)"`), idempotente; voltar a `PENDING` remove essa transação. Cancelar um pedido não mexe no financeiro (reverta o pagamento antes, se for o caso).
+
+**Admin — financeiro**
+- `from`/`to`: `YYYY-MM-DD` (dia local, inclusivo) ou ISO-8601; ambos opcionais. Transação: `{ id, type, description, amountCents (>0), category, occurredAt, orderId|null, createdAt }`. `DELETE` → 204.
+
+**Admin — estoque**
+- Item: `{ id, name, unit, quantity, minQuantity, low, createdAt }` (quantidades decimais, até 3 casas). `POST .../movements` `{ type, quantity (>0), note? }` → item atualizado; `OUT` acima do saldo → 400. Extra: `GET /admin/stock/items/:id/movements`.
+
+**Admin — funcionários**
+- Funcionário: `{ id, name, role, monthlySalaryCents, active, createdAt }`. Pagamento: `{ id, employeeId, amountCents (>0), paidAt "YYYY-MM-DD", reference, note }` (`paidAt` aceita ISO, grava só a data). Pagamento de funcionário NÃO gera saída automática no financeiro (apenas registro).

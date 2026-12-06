@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mara-postgres
+    environment:
+      POSTGRES_USER: mara
+      POSTGRES_PASSWORD: mara
+      POSTGRES_DB: mara
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - mara-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mara"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  mara-pgdata:
