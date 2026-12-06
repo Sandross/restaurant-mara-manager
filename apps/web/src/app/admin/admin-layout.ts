@@ -16,10 +16,10 @@ import { Brand } from '../shared/brand';
         <nav aria-label="Menu do painel" class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/95 backdrop-blur lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:backdrop-blur-none">
           <ul class="flex lg:grid lg:gap-1">
             @for (l of links; track l.to) {
-              <li class="flex-1">
+              <li class="min-w-0 flex-1">
                 <a [routerLink]="l.to" routerLinkActive="!text-accent bg-accent/10 lg:border-accent" [routerLinkActiveOptions]="{ exact: !!l.end }"
                   ariaCurrentWhenActive="page"
-                  class="flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border-transparent px-2 text-sm font-semibold text-muted transition hover:text-white lg:min-h-[52px] lg:flex-row lg:justify-start lg:gap-3 lg:border-l-4 lg:px-4 lg:text-base">
+                  class="flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border-transparent px-0.5 text-xs font-semibold sm:px-2 sm:text-sm text-muted transition hover:text-white lg:min-h-[52px] lg:flex-row lg:justify-start lg:gap-3 lg:border-l-4 lg:px-4 lg:text-base">
                   <i class="ph-bold text-2xl lg:text-xl" [class]="l.icon" aria-hidden="true"></i>{{ l.label }}
                 </a>
               </li>
@@ -37,6 +37,7 @@ export class AdminLayout {
   protected links = [
     { to: '/admin', label: 'Pedidos', end: true, icon: 'ph-receipt' },
     { to: '/admin/cardapio', label: 'Cardápio', icon: 'ph-fork-knife' },
+    { to: '/admin/horarios', label: 'Horários', icon: 'ph-clock' },
     { to: '/admin/financeiro', label: 'Financeiro', icon: 'ph-chart-line-up' },
     { to: '/admin/estoque', label: 'Estoque', icon: 'ph-package' },
     { to: '/admin/funcionarios', label: 'Equipe', icon: 'ph-users-three' },

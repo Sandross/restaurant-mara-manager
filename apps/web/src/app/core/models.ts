@@ -10,10 +10,21 @@ export interface PublicMenuItem {
   priceCents: number;
   photoUrl: string | null;
 }
+export interface DayHours {
+  weekday: number; // 0 = domingo ... 6 = sábado
+  open: boolean;
+  opens: string | null; // 'HH:MM'
+  closes: string | null;
+}
+export interface BusinessHours {
+  configured: boolean;
+  days: DayHours[];
+}
 export interface PublicMenu {
   restaurant: { name: string; whatsappNumber: string };
   date: string;
   isOpen: boolean;
+  hours?: BusinessHours & { today: DayHours | null };
   items: PublicMenuItem[];
 }
 export interface CreateOrderPayload {

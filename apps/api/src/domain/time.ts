@@ -17,3 +17,9 @@ export function weekdayBR(now = new Date()): number {
 }
 
 export const WEEKDAY_PT = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** Minutos desde 00:00 no fuso de São Paulo. */
+export function minutesBR(now = new Date()): number {
+  const d = new Date(now.getTime() - OFFSET_H * 3600_000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}

@@ -11,6 +11,7 @@ import { UploadsController } from './admin/uploads.controller';
 import { AdminOrdersController, AdminOrdersService } from './admin/orders';
 import { FinanceController, FinanceService } from './admin/finance';
 import { StockController, StockService } from './admin/stock';
+import { BusinessHoursController, BusinessHoursService } from './admin/business-hours';
 import { EmployeesController, EmployeesService } from './admin/employees';
 
 @Module({
@@ -21,10 +22,10 @@ import { EmployeesController, EmployeesService } from './admin/employees';
   ],
   controllers: [
     HealthController, PublicController, MenuItemsController, UploadsController, AdminOrdersController,
-    FinanceController, StockController, EmployeesController,
+    FinanceController, StockController, EmployeesController, BusinessHoursController,
   ],
   providers: [
-    AdminAuthGuard, PublicService, MenuItemsService, AdminOrdersService, FinanceService, StockService, EmployeesService,
+    AdminAuthGuard, PublicService, MenuItemsService, AdminOrdersService, FinanceService, StockService, EmployeesService, BusinessHoursService,
   ],
 })
 export class AppModule {}

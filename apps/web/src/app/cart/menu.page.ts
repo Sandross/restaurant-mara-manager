@@ -2,6 +2,7 @@ import { Component, OnInit, computed, effect, inject, signal } from '@angular/co
 import { ApiService } from '../core/api.service';
 import { Query } from '../core/query';
 import { formatCents } from '../core/money';
+import { dayLabel } from '../admin/hours';
 import { Brand } from '../shared/brand';
 import { Empty, ErrorBox } from '../shared/feedback';
 import { CartStore } from './cart.store';
@@ -25,6 +26,9 @@ import { CartPanel } from './cart-panel';
             <p class="mt-1 text-base text-muted first-letter:uppercase">{{ dateLabel() }}</p>
           }
           <p class="mt-4 flex flex-wrap gap-2">
+            @if (todayHours(); as h) {
+              <span class="chip"><i class="ph-bold ph-clock" aria-hidden="true"></i>Hoje: {{ h }}</span>
+            }
             <span class="chip"><i class="ph-bold ph-moped" aria-hidden="true"></i>Entrega ou retirada</span>
             <span class="chip"><i class="ph-bold ph-hand-coins" aria-hidden="true"></i>Pagamento na entrega</span>
           </p>
@@ -42,8 +46,8 @@ import { CartPanel } from './cart-panel';
         @if (q.data(); as menu) {
           @if (!canOrder()) {
             <div role="status" class="mt-6">
-              <app-empty icon="ph-storefront" [title]="menu.isOpen ? 'Cardápio ainda não publicado' : 'Hoje não estamos recebendo pedidos'"
-                [text]="menu.isOpen ? 'Ainda não publicamos o cardápio de hoje. Volte daqui a pouco!' : 'Hoje não estamos recebendo pedidos pelo site. Volte amanhã!'" />
+              <app-empty icon="ph-storefront" [title]="menu.isOpen ? 'Cardápio ainda não publicado' : closedTitle()"
+                [text]="menu.isOpen ? 'Ainda não publicamos o cardápio de hoje. Volte daqui a pouco!' : closedText()" />
             </div>
           }
           <ul class="page-enter mt-5 grid gap-5 sm:grid-cols-2">
@@ -113,6 +117,16 @@ export class MenuPage implements OnInit {
   protected canOrder = computed(() => {
     const m = this.q.data();
     return !!m && m.isOpen && m.items.length > 0;
+  });
+  protected todayHours = computed(() => {
+    const h = this.q.data()?.hours;
+    return h?.configured ? dayLabel(h.today) : '';
+  });
+  protected closedTitle = computed(() => (this.q.data()?.hours?.configured ? 'Fora do horário de atendimento' : 'Hoje não estamos recebendo pedidos'));
+  protected closedText = computed(() => {
+    const h = this.q.data()?.hours;
+    if (h?.configured && h.today?.open) return `Hoje atendemos ${dayLabel(h.today)}. Volte nesse horário para fazer seu pedido.`;
+    return 'Hoje não estamos recebendo pedidos pelo site. Volte amanhã!';
   });
   protected dateLabel = computed(() => {
     const m = this.q.data();
