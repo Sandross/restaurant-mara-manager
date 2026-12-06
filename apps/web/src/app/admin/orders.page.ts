@@ -4,7 +4,8 @@ import { Subject, catchError, merge, of, switchMap, timer } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { errMsg } from '../core/query';
 import type { AdminOrder, OrderStatus, PaymentStatus } from '../core/models';
-import { ErrorBox, Loading } from '../shared/feedback';
+import { formatCents } from '../core/money';
+import { Empty, ErrorBox, Loading } from '../shared/feedback';
 import { OrderCard } from './order-card';
 import { isFinal } from './order-status';
 
@@ -13,38 +14,56 @@ const todayStr = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD, da
 
 @Component({
   selector: 'app-orders-page',
-  imports: [OrderCard, ErrorBox, Loading],
+  imports: [OrderCard, ErrorBox, Loading, Empty],
   template: `
-    <div class="flex items-end justify-between gap-3">
-      <h1 class="text-2xl font-bold">Pedidos de hoje</h1>
-      <button type="button" class="btn btn-secondary" (click)="refresh$.next()">Atualizar</button>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-3xl font-extrabold">Pedidos de hoje</h1>
+        <p class="mt-1 text-base text-muted" aria-live="polite">
+          {{ open().length }} em andamento · {{ pending() }} com pagamento pendente · atualiza sozinho
+        </p>
+      </div>
+      <button type="button" class="btn btn-secondary" (click)="refresh$.next()"><i class="ph-bold ph-arrow-clockwise" aria-hidden="true"></i>Atualizar</button>
     </div>
-    <p class="mt-1 text-base text-neutral-300" aria-live="polite">
-      {{ open().length }} em andamento · {{ pending() }} com pagamento pendente · atualiza sozinho
-    </p>
+
+    @if (orders()) {
+      <dl class="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="stat"><dt class="flex items-center gap-2 text-sm text-muted"><i class="ph-bold ph-hourglass-medium text-accent" aria-hidden="true"></i>Em andamento</dt><dd class="mt-1 text-3xl font-extrabold">{{ open().length }}</dd></div>
+        <div class="stat"><dt class="flex items-center gap-2 text-sm text-muted"><i class="ph-bold ph-bell-ringing text-accent" aria-hidden="true"></i>Aguardando aceite</dt><dd class="mt-1 text-3xl font-extrabold">{{ groupOf('RECEIVED').length }}</dd></div>
+        <div class="stat"><dt class="flex items-center gap-2 text-sm text-muted"><i class="ph-bold ph-hand-coins text-accent" aria-hidden="true"></i>Pagamento pendente</dt><dd class="mt-1 text-3xl font-extrabold">{{ pending() }}</dd></div>
+        <div class="stat"><dt class="flex items-center gap-2 text-sm text-muted"><i class="ph-bold ph-receipt text-accent" aria-hidden="true"></i>Total do dia</dt><dd class="mt-1 text-3xl font-extrabold">{{ money(dayTotal()) }}</dd></div>
+      </dl>
+    }
     @if (loading()) {
-      <app-loading />
+      <div class="mt-5"><app-loading /></div>
     }
     @if (loadError(); as e) {
       <app-error-box [message]="e" (retry)="refresh$.next()" />
     }
     @if (actionError()) {
-      <p role="alert" class="err my-3">⚠ {{ actionError() }}</p>
+      <p role="alert" class="err my-3"><i class="ph-bold ph-warning-circle mt-0.5" aria-hidden="true"></i><span>{{ actionError() }}</span></p>
     }
     @if (orders() && orders()!.length === 0) {
-      <p class="card mt-5 p-5 text-center text-lg">Nenhum pedido hoje ainda.</p>
+      <div class="mt-6"><app-empty icon="ph-receipt" title="Nenhum pedido hoje ainda" text="Quando um cliente enviar um pedido, ele aparece aqui." /></div>
     }
-    <section aria-label="Em andamento" class="mt-4">
-      <ul class="grid gap-4">
-        @for (o of open(); track o.id) {
-          <li><app-order-card [order]="o" [busy]="busy()" (status)="setStatus($event.id, $event.status)" (payment)="setPayment($event.id, $event.paymentStatus)" /></li>
+    <section aria-label="Em andamento" class="mt-6 grid gap-6">
+      @for (g of groups; track g.status) {
+        @if (groupOf(g.status).length > 0) {
+          <div>
+            <h2 class="mb-3 flex items-center gap-2 text-lg font-bold"><i class="ph-bold" [class]="g.icon" aria-hidden="true"></i>{{ g.title }} <span class="chip">{{ groupOf(g.status).length }}</span></h2>
+            <ul class="grid gap-4 xl:grid-cols-2">
+              @for (o of groupOf(g.status); track o.id) {
+                <li><app-order-card [order]="o" [busy]="busy()" (status)="setStatus($event.id, $event.status)" (payment)="setPayment($event.id, $event.paymentStatus)" /></li>
+              }
+            </ul>
+          </div>
         }
-      </ul>
+      }
     </section>
     @if (closed().length > 0) {
-      <section aria-labelledby="fin" class="mt-8">
-        <h2 id="fin" class="mb-3 text-xl font-bold">Finalizados</h2>
-        <ul class="grid gap-4">
+      <section aria-labelledby="fin" class="mt-10">
+        <h2 id="fin" class="mb-3 flex items-center gap-2 text-lg font-bold"><i class="ph-bold ph-clock-counter-clockwise" aria-hidden="true"></i>Finalizados <span class="chip">{{ closed().length }}</span></h2>
+        <ul class="grid gap-4 xl:grid-cols-2">
           @for (o of closed(); track o.id) {
             <li><app-order-card [order]="o" [busy]="busy()" (status)="setStatus($event.id, $event.status)" (payment)="setPayment($event.id, $event.paymentStatus)" /></li>
           }
@@ -64,6 +83,14 @@ export class OrdersPage implements OnInit {
   protected actionError = signal('');
   protected busy = signal(false);
 
+  protected money = formatCents;
+  protected groups: { status: OrderStatus; title: string; icon: string }[] = [
+    { status: 'RECEIVED', title: 'Recebidos', icon: 'ph-bell-ringing' },
+    { status: 'PREPARING', title: 'Em preparo', icon: 'ph-cooking-pot' },
+    { status: 'OUT_FOR_DELIVERY', title: 'Saiu para entrega', icon: 'ph-moped' },
+  ];
+  protected groupOf = (status: OrderStatus) => this.open().filter((o) => o.status === status);
+  protected dayTotal = computed(() => (this.orders() ?? []).filter((o) => o.status !== 'CANCELED').reduce((s, o) => s + o.totalCents, 0));
   protected open = computed(() => (this.orders() ?? []).filter((o) => !isFinal(o.status)));
   protected closed = computed(() => (this.orders() ?? []).filter((o) => isFinal(o.status)));
   protected pending = computed(() => (this.orders() ?? []).filter((o) => o.paymentStatus === 'PENDING' && o.status !== 'CANCELED').length);

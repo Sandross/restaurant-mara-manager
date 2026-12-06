@@ -9,21 +9,24 @@ import { Field } from '../shared/feedback';
   selector: 'app-login-page',
   imports: [ReactiveFormsModule, Brand, Field],
   template: `
-    <main id="conteudo" tabindex="-1" class="mx-auto max-w-md px-4 py-10 outline-none">
+    <main id="conteudo" tabindex="-1" class="mx-auto grid min-h-dvh max-w-md content-center px-4 py-10 outline-none">
       <app-brand />
-      <h1 class="mt-8 mb-4 text-2xl font-bold">Entrar no painel</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <app-field fieldId="email" label="E-mail">
-          <input id="email" formControlName="email" class="field" type="email" autocomplete="username" />
-        </app-field>
-        <app-field fieldId="password" label="Senha">
-          <input id="password" formControlName="password" class="field" type="password" autocomplete="current-password" />
-        </app-field>
-        @if (error()) {
-          <p role="alert" class="err mb-3 text-lg">⚠ {{ error() }}</p>
-        }
-        <button type="submit" class="btn btn-primary w-full" [disabled]="busy()">{{ busy() ? 'Entrando...' : 'Entrar' }}</button>
-      </form>
+      <div class="card sheet mt-8 p-6">
+        <h1 class="text-2xl font-extrabold">Entrar no painel</h1>
+        <p class="mb-5 mt-1 text-base text-muted">Acesso da equipe do restaurante.</p>
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <app-field fieldId="email" label="E-mail">
+            <input id="email" formControlName="email" class="field" type="email" autocomplete="username" />
+          </app-field>
+          <app-field fieldId="password" label="Senha">
+            <input id="password" formControlName="password" class="field" type="password" autocomplete="current-password" />
+          </app-field>
+          @if (error()) {
+            <p role="alert" class="err mb-3 text-lg"><i class="ph-bold ph-warning-circle mt-1" aria-hidden="true"></i><span>{{ error() }}</span></p>
+          }
+          <button type="submit" class="btn btn-primary w-full min-h-[56px]" [disabled]="busy()"><i class="ph-bold ph-sign-in" aria-hidden="true"></i>{{ busy() ? 'Entrando...' : 'Entrar' }}</button>
+        </form>
+      </div>
     </main>
   `,
 })

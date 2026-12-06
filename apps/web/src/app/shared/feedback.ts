@@ -2,7 +2,13 @@ import { Component, Directive, computed, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-loading',
-  template: `<p role="status" class="p-6 text-center text-lg text-neutral-300">{{ label() }}</p>`,
+  template: `
+    <div role="status" class="grid gap-3 p-2" [attr.aria-label]="label()">
+      <span class="sr-only">{{ label() }}</span>
+      <div class="skeleton h-28" aria-hidden="true"></div>
+      <div class="skeleton h-28" aria-hidden="true"></div>
+    </div>
+  `,
 })
 export class Loading {
   readonly label = input('Carregando...');
@@ -11,11 +17,12 @@ export class Loading {
 @Component({
   selector: 'app-error-box',
   template: `
-    <div role="alert" class="card m-4 p-5 border-danger text-center">
-      <p class="text-lg font-semibold text-danger">Não deu certo</p>
+    <div role="alert" class="card my-4 border-danger/60 p-5 text-center">
+      <i class="ph-bold ph-warning-circle text-3xl text-danger" aria-hidden="true"></i>
+      <p class="mt-1 text-lg font-semibold text-danger">Não deu certo</p>
       <p class="mt-1 text-base">{{ message() }}</p>
       @if (retryable()) {
-        <button type="button" class="btn btn-secondary mt-4" (click)="retry.emit()">Tentar de novo</button>
+        <button type="button" class="btn btn-secondary mt-4" (click)="retry.emit()"><i class="ph-bold ph-arrow-clockwise" aria-hidden="true"></i>Tentar de novo</button>
       }
     </div>
   `,
@@ -26,6 +33,22 @@ export class ErrorBox {
   readonly retry = output<void>();
 }
 
+@Component({
+  selector: 'app-empty',
+  template: `
+    <div class="card grid place-items-center gap-2 px-6 py-10 text-center">
+      <span class="grid size-14 place-items-center rounded-full bg-raised text-accent"><i class="ph-bold text-2xl" [class]="icon()" aria-hidden="true"></i></span>
+      <p class="text-lg font-semibold">{{ title() }}</p>
+      @if (text()) { <p class="max-w-sm text-base text-muted">{{ text() }}</p> }
+    </div>
+  `,
+})
+export class Empty {
+  readonly icon = input('ph-tray');
+  readonly title = input.required<string>();
+  readonly text = input('');
+}
+
 /** Rótulo + dica + mensagem de erro (role="alert") em volta de um controle projetado. */
 @Component({
   selector: 'app-field',
@@ -33,11 +56,11 @@ export class ErrorBox {
     <div class="mb-4">
       <label [attr.for]="fieldId()" class="label">{{ label() }}</label>
       @if (hint()) {
-        <p [id]="fieldId() + '-hint'" class="text-base text-neutral-300 mb-1">{{ hint() }}</p>
+        <p [id]="fieldId() + '-hint'" class="mb-2 text-sm text-muted">{{ hint() }}</p>
       }
       <ng-content />
       @if (error()) {
-        <p [id]="fieldId() + '-err'" role="alert" class="err">⚠ {{ error() }}</p>
+        <p [id]="fieldId() + '-err'" role="alert" class="err"><i class="ph-bold ph-warning-circle mt-0.5" aria-hidden="true"></i><span>{{ error() }}</span></p>
       }
     </div>
   `,

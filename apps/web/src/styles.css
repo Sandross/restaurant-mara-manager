@@ -1,31 +1,67 @@
 @import "tailwindcss";
+@import "@phosphor-icons/web/regular/style.css";
+@import "@phosphor-icons/web/bold/style.css";
+@import "@phosphor-icons/web/fill/style.css";
 
+/* Design tokens: tema escuro único, um acento (âmbar da marca), neutros frios levemente azulados. */
 @theme {
-  --color-ink: #0a0a0a;
-  --color-panel: #151515;
-  --color-line: #3a3a3a;
+  --color-ink: #0b0b0d;
+  --color-panel: #141417;
+  --color-raised: #1c1c20;
+  --color-line: #2c2c32;
+  --color-line-strong: #46464f;
+  --color-muted: #a9a9b4;
   --color-accent: #f5b544;
+  --color-accent-ink: #1b1203;
   --color-danger: #ff8a80;
   --color-ok: #7ee0a1;
   --font-script: "Pacifico", cursive;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius-card: 1.25rem;
+  --radius-control: 0.875rem;
+  --shadow-lift: 0 14px 34px -18px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-accent: 0 10px 24px -12px rgb(245 181 68 / 0.6);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html { font-size: 16px; }
-body { @apply bg-ink text-white font-sans antialiased; min-height: 100vh; }
-:focus-visible { outline: 3px solid #f5b544; outline-offset: 2px; }
+html { font-size: 16px; color-scheme: dark; }
+body {
+  @apply bg-ink text-white font-sans antialiased;
+  min-height: 100dvh;
+  background-image: radial-gradient(900px 420px at 50% -120px, rgb(245 181 68 / 0.07), transparent 70%);
+  background-repeat: no-repeat;
+}
+h1, h2, h3 { letter-spacing: -0.015em; }
+:focus-visible { outline: 3px solid #f5b544; outline-offset: 2px; border-radius: 6px; }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 min-h-[48px] min-w-[48px] px-5 rounded-xl font-semibold text-base border-2 border-transparent transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed; }
-  .btn-primary { @apply bg-accent text-black hover:brightness-110; }
-  .btn-secondary { @apply bg-transparent border-white text-white hover:bg-white/10; }
-  .btn-danger { @apply bg-transparent border-danger text-danger hover:bg-danger/10; }
-  .field { @apply w-full min-h-[48px] rounded-xl bg-panel border-2 border-line px-4 py-2 text-base text-white placeholder:text-neutral-400; }
+  .btn { @apply inline-flex items-center justify-center gap-2 min-h-[48px] min-w-[48px] px-5 rounded-[var(--radius-control)] font-semibold text-base border-2 border-transparent transition duration-200 active:scale-[0.97] active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply bg-accent text-accent-ink hover:brightness-110; box-shadow: var(--shadow-accent); }
+  .btn-secondary { @apply bg-raised border-line-strong text-white hover:border-white/70 hover:bg-white/10; }
+  .btn-danger { @apply bg-transparent border-danger/70 text-danger hover:bg-danger/10; }
+  .btn-icon { @apply px-0 w-12; }
+  .field { @apply w-full min-h-[48px] rounded-[var(--radius-control)] bg-ink border-2 border-line-strong px-4 py-2 text-base text-white placeholder:text-muted transition; }
+  .field:hover { @apply border-white/50; }
+  .field:focus { @apply border-accent outline-none; box-shadow: 0 0 0 4px rgb(245 181 68 / 0.18); }
   .field[aria-invalid="true"] { @apply border-danger; }
   .label { @apply block text-base font-semibold mb-1; }
-  .card { @apply bg-panel border border-line rounded-2xl; }
-  .err { @apply text-danger text-base mt-1; }
+  .card { @apply bg-panel border border-line rounded-[var(--radius-card)]; box-shadow: var(--shadow-lift); }
+  .err { @apply flex items-start gap-2 text-danger text-base mt-2; }
+  .badge { @apply inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-semibold leading-tight; }
+  .chip { @apply inline-flex items-center gap-2 rounded-full border border-line-strong bg-raised px-3 py-1.5 text-sm text-muted; }
+  .stat { @apply p-4 bg-panel border border-line rounded-[var(--radius-card)]; box-shadow: var(--shadow-lift); }
+  .skeleton { @apply rounded-xl bg-raised; background-image: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.06) 50%, transparent 70%); background-size: 220% 100%; animation: shimmer 1.4s linear infinite; }
+  .page-enter > * { animation: rise 0.45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 55ms); }
 }
+
+@keyframes shimmer { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes sheet { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.pop { animation: pop 0.28s var(--ease-out); }
+.sheet { animation: sheet 0.35s var(--ease-out); }
+.fade-in { animation: fade 0.25s ease-out; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .btn:has(:focus-visible) { outline: 3px solid #f5b544; outline-offset: 2px; }

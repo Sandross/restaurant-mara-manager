@@ -7,23 +7,27 @@ import { Brand } from '../shared/brand';
   selector: 'app-admin-layout',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Brand],
   template: `
-    <div class="mx-auto max-w-3xl">
-      <header class="flex items-center justify-between px-4 py-3">
-        <app-brand [small]="true" />
-        <button type="button" class="btn btn-secondary" (click)="logout()">Sair</button>
-      </header>
-      <nav aria-label="Menu do painel" class="sticky top-0 z-10 border-y border-line bg-ink">
-        <ul class="flex overflow-x-auto">
-          @for (l of links; track l.to) {
-            <li class="flex-1">
-              <a [routerLink]="l.to" routerLinkActive="border-accent text-accent" [routerLinkActiveOptions]="{ exact: !!l.end }"
-                ariaCurrentWhenActive="page"
-                class="flex min-h-[48px] items-center justify-center whitespace-nowrap border-b-4 border-transparent px-4 text-base font-semibold">{{ l.label }}</a>
-            </li>
-          }
-        </ul>
-      </nav>
-      <main id="conteudo" tabindex="-1" class="px-4 py-5 outline-none"><router-outlet /></main>
+    <div class="mx-auto min-h-dvh max-w-[1280px] lg:grid lg:grid-cols-[248px_1fr]">
+      <aside class="lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:border-r lg:border-line lg:px-4 lg:py-6">
+        <header class="flex items-center justify-between px-4 py-3 lg:block lg:px-1 lg:py-0">
+          <app-brand [small]="true" />
+          <button type="button" class="btn btn-secondary lg:mt-6 lg:w-full lg:justify-start" (click)="logout()"><i class="ph-bold ph-sign-out" aria-hidden="true"></i>Sair</button>
+        </header>
+        <nav aria-label="Menu do painel" class="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/95 backdrop-blur lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:backdrop-blur-none">
+          <ul class="flex lg:grid lg:gap-1">
+            @for (l of links; track l.to) {
+              <li class="flex-1">
+                <a [routerLink]="l.to" routerLinkActive="!text-accent bg-accent/10 lg:border-accent" [routerLinkActiveOptions]="{ exact: !!l.end }"
+                  ariaCurrentWhenActive="page"
+                  class="flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-xl border-transparent px-2 text-sm font-semibold text-muted transition hover:text-white lg:min-h-[52px] lg:flex-row lg:justify-start lg:gap-3 lg:border-l-4 lg:px-4 lg:text-base">
+                  <i class="ph-bold text-2xl lg:text-xl" [class]="l.icon" aria-hidden="true"></i>{{ l.label }}
+                </a>
+              </li>
+            }
+          </ul>
+        </nav>
+      </aside>
+      <main id="conteudo" tabindex="-1" class="px-4 pb-28 pt-5 outline-none lg:px-8 lg:pb-10 lg:pt-8"><router-outlet /></main>
     </div>
   `,
 })
@@ -31,11 +35,11 @@ export class AdminLayout {
   private auth = inject(AuthService);
   private router = inject(Router);
   protected links = [
-    { to: '/admin', label: 'Pedidos', end: true },
-    { to: '/admin/cardapio', label: 'Cardápio' },
-    { to: '/admin/financeiro', label: 'Financeiro' },
-    { to: '/admin/estoque', label: 'Estoque' },
-    { to: '/admin/funcionarios', label: 'Equipe' },
+    { to: '/admin', label: 'Pedidos', end: true, icon: 'ph-receipt' },
+    { to: '/admin/cardapio', label: 'Cardápio', icon: 'ph-fork-knife' },
+    { to: '/admin/financeiro', label: 'Financeiro', icon: 'ph-chart-line-up' },
+    { to: '/admin/estoque', label: 'Estoque', icon: 'ph-package' },
+    { to: '/admin/funcionarios', label: 'Equipe', icon: 'ph-users-three' },
   ];
   logout() {
     this.auth.signOut();

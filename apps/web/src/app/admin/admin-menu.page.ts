@@ -5,15 +5,15 @@ import { ApiService } from '../core/api.service';
 import { Query, errMsg } from '../core/query';
 import { centsToInput, formatCents, parseToCents } from '../core/money';
 import type { AdminMenuItem } from '../core/models';
-import { ErrorBox, ErrAria, Field, Loading } from '../shared/feedback';
+import { Empty, ErrorBox, ErrAria, Field, Loading } from '../shared/feedback';
 import { WEEKDAY_LONG, WEEKDAY_SHORT, toggleWeekday, weekdaysLabel } from './weekdays';
 
 @Component({
   selector: 'app-item-editor',
   imports: [ReactiveFormsModule, Field, ErrAria],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="card mb-5 p-4" [attr.aria-label]="item() ? 'Editar ' + item()!.name : 'Novo prato'">
-      <h2 class="mb-3 text-xl font-bold">{{ item() ? 'Editar prato' : 'Novo prato' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="card mb-5 p-5" [attr.aria-label]="item() ? 'Editar ' + item()!.name : 'Novo prato'">
+      <h2 class="mb-4 text-xl font-extrabold">{{ item() ? 'Editar prato' : 'Novo prato' }}</h2>
       <app-field fieldId="mi-name" label="Nome" [error]="errs().name">
         <input id="mi-name" formControlName="name" class="field" [appErr]="errs().name" />
       </app-field>
@@ -37,18 +37,18 @@ import { WEEKDAY_LONG, WEEKDAY_SHORT, toggleWeekday, weekdaysLabel } from './wee
       <div class="mb-4">
         <label for="mi-photo" class="label">Foto</label>
         @if (photoUrl()) {
-          <img [src]="photoUrl()" alt="Foto atual do prato" class="mb-2 h-32 w-full rounded-xl object-cover" />
+          <img [src]="photoUrl()" alt="Foto atual do prato" class="mb-2 h-36 w-full rounded-xl object-cover" />
         }
         <input id="mi-photo" type="file" accept="image/*" class="field" (change)="onFile($event)" />
         @if (uploading()) {
           <p role="status" class="mt-1 text-base">Enviando foto...</p>
         }
         @if (uploadError()) {
-          <p role="alert" class="err">⚠ {{ uploadError() }}</p>
+          <p role="alert" class="err"><i class="ph-bold ph-warning-circle mt-0.5" aria-hidden="true"></i><span>{{ uploadError() }}</span></p>
         }
       </div>
       @if (saveError()) {
-        <p role="alert" class="err mb-3">⚠ {{ saveError() }}</p>
+        <p role="alert" class="err mb-3"><i class="ph-bold ph-warning-circle mt-0.5" aria-hidden="true"></i><span>{{ saveError() }}</span></p>
       }
       <div class="grid grid-cols-2 gap-3">
         <button type="submit" class="btn btn-primary" [disabled]="saving() || uploading()">{{ saving() ? 'Salvando...' : 'Salvar' }}</button>
@@ -132,20 +132,24 @@ export class ItemEditor implements OnInit {
 
 @Component({
   selector: 'app-admin-menu-page',
-  imports: [ItemEditor, ErrorBox, Loading],
+  imports: [ItemEditor, ErrorBox, Loading, Empty],
   template: `
-    <div class="flex items-end justify-between gap-3">
-      <h1 class="text-2xl font-bold">Cardápio do dia</h1>
-      <button type="button" class="btn btn-primary" (click)="editing.set('new')">+ Novo prato</button>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-3xl font-extrabold">Cardápio</h1>
+        <p class="mt-1 text-base text-muted" aria-live="polite">{{ on() }} prato(s) disponível(is) hoje. Os pratos fora do cardápio continuam salvos aqui.</p>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="editing.set('new')"><i class="ph-bold ph-plus" aria-hidden="true"></i>Novo prato</button>
     </div>
-    <p class="mt-1 text-base text-neutral-300" aria-live="polite">{{ on() }} prato(s) disponível(is) hoje. Toque no botão para ligar ou desligar.</p>
-    <button type="button" class="btn btn-secondary mt-3 w-full min-h-[56px]" [disabled]="applying()" (click)="applyToday()">
-      {{ applying() ? 'Montando...' : 'Montar o cardápio de hoje' }}
-    </button>
-    <p class="mt-1 text-base text-neutral-300">Liga os pratos programados para o dia de hoje e desliga os outros.</p>
-    @if (applied()) {
-      <p role="status" class="mt-2 text-base font-semibold">✓ {{ applied() }}</p>
-    }
+    <section class="card mt-5 flex flex-wrap items-center justify-between gap-4 p-4">
+      <p class="max-w-md text-base text-muted"><span class="font-semibold text-white">Montar o cardápio de hoje:</span> liga os pratos programados para o dia de hoje e desliga os outros.</p>
+      <button type="button" class="btn btn-secondary min-h-[56px]" [disabled]="applying()" (click)="applyToday()">
+        <i class="ph-bold ph-calendar-check" aria-hidden="true"></i>{{ applying() ? 'Montando...' : 'Montar o cardápio de hoje' }}
+      </button>
+      @if (applied()) {
+        <p role="status" class="w-full text-base font-semibold text-ok"><i class="ph-bold ph-check-circle" aria-hidden="true"></i> {{ applied() }}</p>
+      }
+    </section>
     <div class="mt-4">
       @if (editing(); as ed) {
         @for (k of [ed === 'new' ? 'new' : ed.id]; track k) {
@@ -160,32 +164,42 @@ export class ItemEditor implements OnInit {
       <app-error-box [message]="e" (retry)="q.load()" />
     }
     @if (actionError()) {
-      <p role="alert" class="err mb-3">⚠ {{ actionError() }}</p>
+      <p role="alert" class="err mb-3"><i class="ph-bold ph-warning-circle mt-0.5" aria-hidden="true"></i><span>{{ actionError() }}</span></p>
     }
-    <ul class="grid gap-3">
-      @for (i of q.data(); track i.id) {
-        <li class="card flex gap-3 p-3">
-          @if (i.photoUrl) {
-            <img [src]="i.photoUrl" alt="" class="h-20 w-20 shrink-0 rounded-xl object-cover" />
-          } @else {
-            <div class="h-20 w-20 shrink-0 rounded-xl bg-black/40" aria-hidden="true"></div>
-          }
-          <div class="min-w-0 flex-1">
-            <p class="text-lg font-bold">{{ i.name }}</p>
-            <p class="text-base text-accent">{{ money(i.priceCents) }}</p>
-            <p class="text-base text-neutral-300">{{ label(i.weekdays) }}</p>
-            <div class="mt-2 flex flex-wrap gap-2">
-              <button type="button" role="switch" [attr.aria-checked]="i.availableToday" [attr.aria-label]="i.name + ' disponível hoje'"
-                class="btn" [class]="i.availableToday ? 'btn-primary' : 'btn-secondary'" (click)="toggle(i)">
-                {{ i.availableToday ? '✓ Disponível' : '✕ Indisponível' }}
-              </button>
-              <button type="button" class="btn btn-secondary" [attr.aria-label]="'Editar ' + i.name" (click)="editing.set(i)">Editar</button>
-              <button type="button" class="btn btn-danger" [attr.aria-label]="'Excluir ' + i.name" (click)="remove(i)">Excluir</button>
-            </div>
-          </div>
-        </li>
+    @for (g of groups(); track g.key) {
+      @if (g.items.length > 0) {
+        <section class="mt-6" [attr.aria-label]="g.title">
+          <h2 class="mb-3 flex items-center gap-2 text-lg font-bold"><i class="ph-bold" [class]="g.icon" aria-hidden="true"></i>{{ g.title }} <span class="chip">{{ g.items.length }}</span></h2>
+          <ul class="grid gap-3 lg:grid-cols-2">
+            @for (i of g.items; track i.id) {
+              <li class="card flex gap-4 p-4 transition" [class.opacity-75]="!i.availableToday" [class.border-dashed]="!i.availableToday">
+                @if (i.photoUrl) {
+                  <img [src]="i.photoUrl" alt="" class="size-24 shrink-0 rounded-xl object-cover" [class.grayscale]="!i.availableToday" />
+                } @else {
+                  <div class="grid size-24 shrink-0 place-items-center rounded-xl bg-raised text-line-strong" aria-hidden="true"><i class="ph-fill ph-bowl-food text-3xl"></i></div>
+                }
+                <div class="min-w-0 flex-1">
+                  <p class="text-lg font-bold leading-tight">{{ i.name }}</p>
+                  <p class="text-lg font-extrabold text-accent">{{ money(i.priceCents) }}</p>
+                  <p class="text-sm text-muted">{{ label(i.weekdays) }}</p>
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" role="switch" [attr.aria-checked]="i.availableToday" [attr.aria-label]="i.name + ' disponível hoje'"
+                      class="btn" [class]="i.availableToday ? 'btn-primary' : 'btn-secondary'" (click)="toggle(i)">
+                      {{ i.availableToday ? '✓ Disponível' : '✕ Indisponível' }}
+                    </button>
+                    <button type="button" class="btn btn-secondary" [attr.aria-label]="'Editar ' + i.name" (click)="editing.set(i)"><i class="ph-bold ph-pencil-simple" aria-hidden="true"></i>Editar</button>
+                    <button type="button" class="btn btn-danger" [attr.aria-label]="'Excluir ' + i.name" (click)="remove(i)"><i class="ph-bold ph-trash" aria-hidden="true"></i><span class="sr-only">Excluir</span></button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
       }
-    </ul>
+    }
+    @if (q.data() && q.data()!.length === 0) {
+      <div class="mt-6"><app-empty icon="ph-fork-knife" title="Nenhum prato cadastrado" text="Toque em Novo prato para começar." /></div>
+    }
   `,
 })
 export class AdminMenuPage implements OnInit {
@@ -197,6 +211,13 @@ export class AdminMenuPage implements OnInit {
   protected applied = signal('');
   protected label = weekdaysLabel;
   protected money = formatCents;
+  protected groups = computed(() => {
+    const all = this.q.data() ?? [];
+    return [
+      { key: 'on', title: 'No cardápio de hoje', icon: 'ph-check-circle', items: all.filter((i) => i.availableToday) },
+      { key: 'off', title: 'Fora do cardápio (guardados)', icon: 'ph-archive', items: all.filter((i) => !i.availableToday) },
+    ];
+  });
   protected on = computed(() => this.q.data()?.filter((i) => i.availableToday).length ?? 0);
 
   ngOnInit() {
