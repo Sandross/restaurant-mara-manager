@@ -1,0 +1,31 @@
+name: Monitoramento (uptime)
+
+# Verifica a cada 15 minutos se a API de produção responde e o banco está acessível.
+# Se falhar, o job fica vermelho (status DOWN) e o GitHub avisa por e-mail quem mantém o repositório.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+env:
+  HEALTH_URL: https://zx5yxsyoe5.execute-api.us-east-1.amazonaws.com/api/health
+  WEB_URL: https://main.d6p5mf39vr6z1.amplifyapp.com
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: API e banco (GET /api/health)
+        run: |
+          set -o pipefail
+          body=$(curl -fsS --max-time 20 --retry 2 --retry-delay 5 "$HEALTH_URL") || { echo "DOWN: API não respondeu 200" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"' || { echo "DOWN: resposta inesperada" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo "UP: API e banco ok em $(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Site (front)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 --retry-delay 5 "$WEB_URL")
+          echo "Site respondeu HTTP $code"
+          [ "$code" = "200" ] || { echo "DOWN: site respondeu $code" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          echo "UP: site ok" | tee -a "$GITHUB_STEP_SUMMARY"
