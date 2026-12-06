@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: mara-manager - API (Lambda unica + HTTP API), Cognito, S3 de fotos e Amplify Hosting. Prefixo mara-manager-*.
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Connection string Postgres do Neon (pooled).
+  CodeBucket: { Type: String, Description: Bucket com o zip da Lambda. }
+  CodeKey: { Type: String, Description: Chave do zip da Lambda. }
+  RestaurantWhatsapp: { Type: String, Default: '5531999999999' }
+
+Resources:
+  # ---------- Front (Amplify, deploy manual por zip) ----------
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: mara-manager
+      Platform: WEB
+      CustomRules:
+        - { Source: '</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>', Target: /index.html, Status: '200' }
+      Tags: [{ Key: project, Value: mara-manager }]
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties: { AppId: !GetAtt WebApp.AppId, BranchName: main, Stage: PRODUCTION }
+
+  # ---------- Cognito (so admin cria usuarios) ----------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: mara-manager-admins
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy: { MinimumLength: 8, RequireLowercase: true, RequireUppercase: true, RequireNumbers: true, RequireSymbols: false }
+      UserPoolTags: { project: mara-manager }
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: mara-manager-web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+
+  # ---------- Fotos dos pratos ----------
+  PhotosBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub mara-manager-photos-${AWS::AccountId}
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: false, RestrictPublicBuckets: false }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT, GET]
+            AllowedHeaders: ['*']
+            AllowedOrigins: [!Sub 'https://main.${WebApp.DefaultDomain}', 'http://localhost:4200']
+            MaxAge: 3000
+      Tags: [{ Key: project, Value: mara-manager }]
+  PhotosPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotosBucket
+      PolicyDocument:
+        Statement:
+          - { Effect: Allow, Principal: '*', Action: 's3:GetObject', Resource: !Sub '${PhotosBucket.Arn}/menu/*' }
+
+  # ---------- API ----------
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: mara-manager-api-role
+      AssumeRolePolicyDocument:
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: 'sts:AssumeRole' }]
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      Policies:
+        - PolicyName: photos
+          PolicyDocument:
+            Statement: [{ Effect: Allow, Action: ['s3:PutObject', 's3:GetObject'], Resource: !Sub '${PhotosBucket.Arn}/menu/*' }]
+      Tags: [{ Key: project, Value: mara-manager }]
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: mara-manager-api
+      Runtime: nodejs20.x
+      Handler: lambda.handler
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey }
+      Role: !GetAtt ApiRole.Arn
+      MemorySize: 512
+      Timeout: 29
+      Environment:
+        Variables:
+          NODE_ENV: production
+          DATABASE_URL: !Ref DatabaseUrl
+          PG_POOL_MAX: '1'
+          CORS_ORIGIN: !Sub 'https://main.${WebApp.DefaultDomain}'
+          COGNITO_REGION: !Ref AWS::Region
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+          S3_BUCKET: !Ref PhotosBucket
+          S3_REGION: !Ref AWS::Region
+          S3_PUBLIC_BASE_URL: !Sub 'https://${PhotosBucket}.s3.${AWS::Region}.amazonaws.com'
+          RESTAURANT_WHATSAPP: !Ref RestaurantWhatsapp
+      Tags: [{ Key: project, Value: mara-manager }]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /aws/lambda/mara-manager-api, RetentionInDays: 30 }
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: { Name: mara-manager-api, ProtocolType: HTTP, Tags: { project: mara-manager } }
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt ApiFunction.Arn
+      PayloadFormatVersion: '2.0'
+  DefaultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref HttpApi, RouteKey: '$default', Target: !Sub 'integrations/${Integration}' }
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: { ThrottlingBurstLimit: 50, ThrottlingRateLimit: 25 }
+  InvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref ApiFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*'
+
+Outputs:
+  ApiUrl: { Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/api' }
+  WebUrl: { Value: !Sub 'https://main.${WebApp.DefaultDomain}' }
+  WebAppId: { Value: !GetAtt WebApp.AppId }
+  UserPoolId: { Value: !Ref UserPool }
+  UserPoolClientId: { Value: !Ref UserPoolClient }
+  PhotosBucketName: { Value: !Ref PhotosBucket }
