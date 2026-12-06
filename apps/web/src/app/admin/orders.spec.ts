@@ -74,4 +74,14 @@ describe('OrderCard', () => {
     expect(btn(/cancelar/i)).toBeUndefined();
     expect(el.querySelector('[data-testid=status]')!.textContent).toContain('Entregue');
   });
+  it('mostra estado do pedido e pagamento em selos separados e rotulados', () => {
+    const { el } = render({ ...order, status: 'PREPARING', paymentStatus: 'PAID', paymentMethod: 'CASH' });
+    expect(el.querySelector('[data-testid=status]')!.textContent).toContain('Pedido: Em preparo');
+    expect(el.querySelector('[data-testid=payment]')!.textContent).toContain('Pagamento: pago');
+    expect(el.querySelector('[data-testid=payment]')!.textContent).toContain('Dinheiro');
+  });
+  it('pagamento pendente é dito por texto e símbolo', () => {
+    const { el } = render(order);
+    expect(el.querySelector('[data-testid=payment]')!.textContent).toContain('⏳ Pagamento: pendente');
+  });
 });

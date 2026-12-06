@@ -22,7 +22,12 @@ const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
         <p class="text-xl font-bold text-accent">{{ money(order().totalCents) }}</p>
       </div>
 
-      <p class="mt-2 inline-block rounded-lg border-2 border-white px-3 py-1 text-base font-semibold" data-testid="status">{{ statusLabel() }}</p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <p class="inline-block rounded-lg border-2 border-white px-3 py-1 text-base font-semibold" data-testid="status">Pedido: {{ statusLabel() }}</p>
+        <p class="inline-block rounded-lg border-2 px-3 py-1 text-base font-semibold" [class]="paid() ? 'border-white' : 'border-dashed border-white'" data-testid="payment">
+          {{ paid() ? '✓ Pagamento: pago' : '⏳ Pagamento: pendente' }}{{ methodLabel() ? ' (' + methodLabel() + ')' : '' }}
+        </p>
+      </div>
 
       <ul class="mt-3 text-base">
         @for (i of order().items; track $index) {
@@ -54,7 +59,6 @@ const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
             <span></span>
           }
         </div>
-        <p class="text-base">Pagamento: <strong>{{ paid() ? '✓ Pago' : '⏳ Pendente' }}</strong>{{ methodLabel() ? ' (' + methodLabel() + ')' : '' }}</p>
       </div>
     </div>
   `,
