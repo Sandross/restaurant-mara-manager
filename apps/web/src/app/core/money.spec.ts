@@ -9,6 +9,9 @@ describe('dinheiro', () => {
   it('converte texto em centavos', () => {
     expect(parseToCents('22,50')).toBe(2250);
     expect(parseToCents('1.234,56')).toBe(123456);
+    expect(parseToCents('22.5')).toBe(2250);
+    expect(parseToCents('22.50')).toBe(2250);
+    expect(parseToCents('1.234')).toBe(123400);
     expect(parseToCents('abc')).toBeNaN();
     expect(parseToCents('-1')).toBeNaN();
   });
