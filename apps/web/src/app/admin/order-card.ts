@@ -1,7 +1,14 @@
 import { Component, computed, input, output } from '@angular/core';
 import { formatCents } from '../core/money';
-import type { AdminOrder, OrderStatus, PaymentStatus } from '../core/models';
+import type { AdminOrder, OrderStatus, PaymentMethod, PaymentStatus } from '../core/models';
 import { NEXT_ACTION_LABEL, STATUS_LABEL, isFinal, nextStatus } from './order-status';
+
+const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  CASH: 'Dinheiro',
+  PIX: 'Pix',
+  CARD: 'Cartão',
+  OTHER: 'Outro',
+};
 
 @Component({
   selector: 'app-order-card',
@@ -47,7 +54,7 @@ import { NEXT_ACTION_LABEL, STATUS_LABEL, isFinal, nextStatus } from './order-st
             <span></span>
           }
         </div>
-        <p class="text-base">Pagamento: <strong>{{ paid() ? '✓ Pago' : '⏳ Pendente' }}</strong>{{ order().paymentMethod ? ' (' + order().paymentMethod + ')' : '' }}</p>
+        <p class="text-base">Pagamento: <strong>{{ paid() ? '✓ Pago' : '⏳ Pendente' }}</strong>{{ methodLabel() ? ' (' + methodLabel() + ')' : '' }}</p>
       </div>
     </div>
   `,
@@ -63,6 +70,10 @@ export class OrderCard {
   protected paid = computed(() => this.order().paymentStatus === 'PAID');
   protected final = computed(() => isFinal(this.order().status));
   protected statusLabel = computed(() => STATUS_LABEL[this.order().status]);
+  protected methodLabel = computed(() => {
+    const m = this.order().paymentMethod;
+    return m ? PAYMENT_METHOD_LABEL[m] : '';
+  });
   protected nextLabel = (s: OrderStatus) => NEXT_ACTION_LABEL[s];
   protected time = computed(() => new Date(this.order().createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
 
