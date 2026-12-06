@@ -1,4 +1,5 @@
 import { Component, ElementRef, OnDestroy, OnInit, inject, output, signal, viewChild } from '@angular/core';
+import type { Subscription } from 'rxjs';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { errMsg } from '../core/query';
@@ -7,6 +8,9 @@ import { ErrAria, Field } from '../shared/feedback';
 import { CartStore } from './cart.store';
 import { lineTotalCents } from './cart';
 import { CheckoutErrors, CheckoutForm, buildOrderPayload, validateCheckout } from './checkout';
+
+/** Só segue links do WhatsApp (defesa em profundidade; a API é a origem do link). */
+export const isWhatsappUrl = (u: string) => /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(u);
 
 @Component({
   selector: 'app-cart-panel',
@@ -21,11 +25,13 @@ import { CheckoutErrors, CheckoutForm, buildOrderPayload, validateCheckout } fro
         </div>
 
         @if (sent(); as s) {
-          <section role="status" class="card mt-4 p-6 text-center" aria-live="polite">
+          <section role="status" class="card mt-4 p-6 text-center">
             <p class="text-5xl" aria-hidden="true">✓</p>
-            <h3 class="mt-2 text-2xl font-bold">Pedido #{{ s.number }} registrado!</h3>
-            <p class="mt-2 text-lg">Estamos abrindo o WhatsApp para você enviar o pedido ao restaurante.</p>
-            <a class="btn btn-primary mt-5 w-full min-h-[56px] text-lg" [href]="s.url">Abrir o WhatsApp agora</a>
+            <h3 id="confirm-title" tabindex="-1" class="mt-2 text-2xl font-bold outline-none">Pedido #{{ s.number }} registrado!</h3>
+            <p class="mt-2 text-lg">Em 3 segundos vamos abrir o WhatsApp para você enviar o pedido ao restaurante. Se preferir, toque no botão abaixo.</p>
+            @if (isWa(s.url)) {
+              <a class="btn btn-primary mt-5 w-full min-h-[56px] text-lg" [href]="s.url">Abrir o WhatsApp agora</a>
+            }
           </section>
         } @else {
           @if (errors().cart) {
@@ -91,7 +97,7 @@ import { CheckoutErrors, CheckoutForm, buildOrderPayload, validateCheckout } fro
             @if (submitError()) {
               <p role="alert" class="err mb-3 text-lg">⚠ {{ submitError() }}</p>
             }
-            <button type="submit" class="btn btn-primary w-full min-h-[56px] text-lg" [disabled]="pending() || done()">
+            <button type="submit" class="btn btn-primary w-full min-h-[56px] text-lg" [disabled]="pending()">
               {{ pending() ? 'Enviando...' : 'Enviar pedido pelo WhatsApp' }}
             </button>
             <p class="mt-3 text-center text-base text-neutral-300">Você será levado ao WhatsApp com o pedido pronto. Pagamento na entrega/retirada.</p>
@@ -106,6 +112,8 @@ export class CartPanel implements OnInit, OnDestroy {
   protected cart = inject(CartStore);
   private api = inject(ApiService);
   private titleRef = viewChild.required<ElementRef<HTMLElement>>('title');
+  private sub?: Subscription;
+  private redirectTimer?: ReturnType<typeof setTimeout>;
 
   protected form = new FormGroup({
     name: new FormControl('', { nonNullable: true }),
@@ -120,9 +128,9 @@ export class CartPanel implements OnInit, OnDestroy {
   ] as const;
   protected errors = signal<CheckoutErrors>({});
   protected pending = signal(false);
-  protected done = signal(false);
   protected sent = signal<{ number: number; url: string } | null>(null);
   protected submitError = signal('');
+  protected isWa = isWhatsappUrl;
   protected money = formatCents;
   protected lineTotal = lineTotalCents;
 
@@ -136,9 +144,16 @@ export class CartPanel implements OnInit, OnDestroy {
   }
   ngOnDestroy() {
     document.body.style.overflow = '';
+    this.sub?.unsubscribe();
+    clearTimeout(this.redirectTimer);
+  }
+
+  protected redirect(url: string) {
+    window.location.assign(url);
   }
 
   onSubmit() {
+    if (this.pending() || this.sent()) return;
     const errs = validateCheckout(this.form.getRawValue(), this.cart.lines());
     this.errors.set(errs);
     const first = Object.keys(errs)[0];
@@ -148,12 +163,15 @@ export class CartPanel implements OnInit, OnDestroy {
     }
     this.pending.set(true);
     this.submitError.set('');
-    this.api.createOrder(buildOrderPayload(this.form.getRawValue(), this.cart.lines())).subscribe({
+    this.sub = this.api.createOrder(buildOrderPayload(this.form.getRawValue(), this.cart.lines())).subscribe({
       next: (res) => {
-        this.done.set(true);
         this.cart.dispatch({ type: 'clear' });
+        this.pending.set(false);
         this.sent.set({ number: res.number, url: res.whatsappUrl });
-        setTimeout(() => window.location.assign(res.whatsappUrl), 3000);
+        setTimeout(() => document.getElementById('confirm-title')?.focus());
+        if (isWhatsappUrl(res.whatsappUrl)) {
+          this.redirectTimer = setTimeout(() => this.redirect(res.whatsappUrl), 3000);
+        }
       },
       error: (e) => {
         this.pending.set(false);

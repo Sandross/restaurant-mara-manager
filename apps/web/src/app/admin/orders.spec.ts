@@ -84,4 +84,8 @@ describe('OrderCard', () => {
     const { el } = render(order);
     expect(el.querySelector('[data-testid=payment]')!.textContent).toContain('⏳ Pagamento: pendente');
   });
+  it('sem método de pagamento não mostra parênteses vazios', () => {
+    const { el } = render({ ...order, paymentStatus: 'PAID', paymentMethod: null });
+    expect(el.querySelector('[data-testid=payment]')!.textContent!.trim()).toBe('✓ Pagamento: pago');
+  });
 });
