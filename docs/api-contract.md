@@ -36,6 +36,11 @@ O front redireciona o cliente para `whatsappUrl` (mensagem pronta: número do pe
 - Item ganhou `weekdays: number[]` (0 = domingo … 6 = sábado; `POST`/`PATCH` aceitam lista sem repetição, `null` → 400).
 - `POST /api/admin/menu-items/apply-weekday` `{ "weekday"?: 0..6, "force"?: boolean }` → liga (`availableToday=true`) os pratos programados para o dia (default: hoje, fuso America/Sao_Paulo) e desliga os demais. Devolve `{ weekday, weekdayName, scheduled, items }`. Se nenhum prato está programado → 409, a menos que `force: true` (fecha o cardápio).
 
+## Admin — horário de funcionamento
+- `GET /api/admin/business-hours` → `{ configured, days: [{ weekday 0..6, open, opens "HH:MM"|null, closes "HH:MM"|null }] }`. Sem grade salva: `configured: false`, `days: []` e o site não é limitado por horário.
+- `PUT /api/admin/business-hours` `{ days: [7 itens, um por dia] }` substitui a grade. Dia aberto exige `opens`/`closes` (HH:MM) com `closes > opens`; dia fechado ignora os horários. Inválido → 400.
+- Com grade salva, `GET /api/public/menu` traz `hours: { configured, today, days }` e `isOpen` fica `false` fora do horário (America/Sao_Paulo); `POST /api/public/orders` fora do horário → 409.
+
 ## Saúde (monitoramento)
 - `GET /api/health` (aberto, com rate limit) → 200 `{ status: "ok", db: "up", time }`; 503 `{ status: "down", db: "down" }` se o banco falhar ou demorar mais de 3 s.
 

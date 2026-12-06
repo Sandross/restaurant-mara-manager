@@ -34,6 +34,12 @@ export class ApiService {
   applyWeekday(force = false) {
     return this.http.post<{ weekday: number; weekdayName: string; scheduled: number; items: T.AdminMenuItem[] }>(`${this.base}/admin/menu-items/apply-weekday`, force ? { force: true } : {});
   }
+  getBusinessHours() {
+    return this.http.get<T.BusinessHours>(`${this.base}/admin/business-hours`);
+  }
+  saveBusinessHours(days: T.DayHours[]) {
+    return this.http.put<T.BusinessHours>(`${this.base}/admin/business-hours`, { days });
+  }
   deleteMenuItem(id: string) {
     return this.http.delete<void>(`${this.base}/admin/menu-items/${id}`);
   }

@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await pool.query('truncate transactions, order_items, orders, stock_movements, stock_items, employee_payments, employees, menu_items cascade');
+  await pool.query('truncate transactions, order_items, orders, stock_movements, stock_items, employee_payments, employees, menu_items, business_hours cascade');
   await pool.query('alter sequence order_number_seq restart with 1');
 });
 
@@ -338,5 +338,69 @@ describe('cardápio por dia da semana', () => {
     const item = await createItem();
     const r = await http().patch(`/api/admin/menu-items/${item.id}`).send({ name: 'Marmita do Chef', description: 'Arroz, feijão e carne', weekdays: [0, 6] });
     expect(r.body).toMatchObject({ name: 'Marmita do Chef', description: 'Arroz, feijão e carne', weekdays: [0, 6] });
+  });
+});
+
+describe('horário de funcionamento', () => {
+  const week = (over: Record<number, Record<string, unknown>> = {}) => ({
+    days: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, open: true, opens: '00:00', closes: '23:59', ...over[weekday] })),
+  });
+
+  it('sem grade configurada não limita o atendimento', async () => {
+    const r = await http().get('/api/admin/business-hours');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ configured: false, days: [] });
+    await createItem();
+    expect((await http().get('/api/public/menu')).body.isOpen).toBe(true);
+  });
+
+  it('salva e devolve a grade; dias fechados perdem os horários', async () => {
+    const r = await http().put('/api/admin/business-hours').send(week({ 0: { open: false, opens: '10:00', closes: '14:00' } }));
+    expect(r.status).toBe(200);
+    expect(r.body.configured).toBe(true);
+    expect(r.body.days).toHaveLength(7);
+    expect(r.body.days[0]).toEqual({ weekday: 0, open: false, opens: null, closes: null });
+    const again = await http().put('/api/admin/business-hours').send(week());
+    expect(again.body.days.every((d: { open: boolean }) => d.open)).toBe(true);
+  });
+
+  it('com o dia de hoje fechado o cardápio fecha e o pedido é recusado (409)', async () => {
+    const item = await createItem();
+    await http().put('/api/admin/business-hours').send(week({ [weekdayBR()]: { open: false } }));
+    const menu = await http().get('/api/public/menu');
+    expect(menu.body.isOpen).toBe(false);
+    expect(menu.body.hours.today.open).toBe(false);
+    const order = await http().post('/api/public/orders').send(orderBody(item.id));
+    expect(order.status).toBe(409);
+    expect(order.body.message).toContain('fora do horário');
+  });
+
+  it('dentro do horário o pedido é aceito e o menu expõe o horário de hoje', async () => {
+    const item = await createItem();
+    await http().put('/api/admin/business-hours').send(week());
+    const menu = await http().get('/api/public/menu');
+    expect(menu.body.isOpen).toBe(true);
+    expect(menu.body.hours.today).toMatchObject({ open: true, opens: '00:00', closes: '23:59' });
+    expect((await http().post('/api/public/orders').send(orderBody(item.id))).status).toBe(201);
+  });
+
+  it('valida a grade (7 dias, formato HH:MM, fechar depois de abrir)', async () => {
+    const put = (b: unknown) => http().put('/api/admin/business-hours').send(b as object);
+    expect((await put({ days: week().days.slice(0, 6) })).status).toBe(400);
+    expect((await put(week({ 1: { opens: '25:00' } }))).status).toBe(400);
+    expect((await put(week({ 1: { opens: '14:00', closes: '10:00' } }))).status).toBe(400);
+    expect((await put(week({ 1: { opens: null } }))).status).toBe(400);
+    expect((await put({ days: week().days.map((d) => ({ ...d, weekday: 1 })) })).status).toBe(400);
+    expect((await put({})).status).toBe(400);
+  });
+
+  it('exige login para ver e alterar a grade', async () => {
+    process.env.DEV_AUTH_BYPASS = 'false';
+    try {
+      expect((await http().get('/api/admin/business-hours')).status).toBe(401);
+      expect((await http().put('/api/admin/business-hours').send(week())).status).toBe(401);
+    } finally {
+      process.env.DEV_AUTH_BYPASS = 'true';
+    }
   });
 });

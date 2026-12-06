@@ -27,6 +27,14 @@ export const menuItems = pgTable('menu_items', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Horário de funcionamento por dia da semana (0 = domingo ... 6 = sábado). Sem linhas = sem restrição de horário. */
+export const businessHours = pgTable('business_hours', {
+  weekday: integer('weekday').primaryKey(),
+  open: boolean('open').notNull().default(false),
+  opens: text('opens'),
+  closes: text('closes'),
+});
+
 export const orders = pgTable('orders', {
   id: uuid('id').primaryKey().defaultRandom(),
   number: integer('number').notNull().unique(),
