@@ -19,7 +19,7 @@ aws s3 cp infra/dist/api.zip "s3://$ART/$KEY" >/dev/null
 FLAGS=()
 [ "${1:-}" = "--plan" ] && FLAGS+=(--no-execute-changeset)
 aws cloudformation deploy --stack-name $STACK --template-file infra/template.yaml \
-  --capabilities CAPABILITY_NAMED_IAM --tags project=mara-manager "${FLAGS[@]}" \
+  --capabilities CAPABILITY_NAMED_IAM --tags project=mara-manager ${FLAGS[@]+"${FLAGS[@]}"} \
   --parameter-overrides "DatabaseUrl=$DATABASE_URL" "CodeBucket=$ART" "CodeKey=$KEY" \
   "RestaurantWhatsapp=${RESTAURANT_WHATSAPP:-5531999999999}"
 [ "${1:-}" = "--plan" ] && exit 0
