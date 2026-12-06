@@ -33,6 +33,12 @@ O front redireciona o cliente para `whatsappUrl` (mensagem pronta: número do pe
 - `POST /api/admin/menu-items/:id/availability` `{ "availableToday": true }` (atalho para ligar/desligar no dia)
 - `POST /api/admin/uploads/photo` `{ "contentType": "image/jpeg" }` → `{ "uploadUrl", "photoUrl" }` (URL pré-assinada S3; em dev pode gravar em disco local e devolver URL local)
 
+- Item ganhou `weekdays: number[]` (0 = domingo … 6 = sábado; `POST`/`PATCH` aceitam lista sem repetição, `null` → 400).
+- `POST /api/admin/menu-items/apply-weekday` `{ "weekday"?: 0..6, "force"?: boolean }` → liga (`availableToday=true`) os pratos programados para o dia (default: hoje, fuso America/Sao_Paulo) e desliga os demais. Devolve `{ weekday, weekdayName, scheduled, items }`. Se nenhum prato está programado → 409, a menos que `force: true` (fecha o cardápio).
+
+## Saúde (monitoramento)
+- `GET /api/health` (aberto, com rate limit) → 200 `{ status: "ok", db: "up", time }`; 503 `{ status: "down", db: "down" }` se o banco falhar ou demorar mais de 3 s.
+
 ## Admin — pedidos
 - `GET /api/admin/orders?date=YYYY-MM-DD&status=` → `[ { id, number, customerName, customerPhone, type, address, notes, status, paymentMethod, paymentStatus, totalCents, createdAt, items: [{ name, qty, unitPriceCents, notes }] } ]`
 - `PATCH /api/admin/orders/:id/status` `{ "status": "PREPARING" }` — `RECEIVED | PREPARING | OUT_FOR_DELIVERY | DELIVERED | CANCELED`

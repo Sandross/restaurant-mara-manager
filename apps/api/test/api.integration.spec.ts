@@ -5,6 +5,7 @@ import request from 'supertest';
 import { Pool } from 'pg';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/config/configure-app';
+import { weekdayBR } from '../src/domain/time';
 
 let app: INestApplication;
 let pool: Pool;
@@ -251,8 +252,91 @@ describe('autenticação do painel (Cognito, falha fechada)', () => {
     expect((await http().get('/api/admin/menu-items')).status).toBe(401);
   });
 
+  it('a rota de montar cardápio exige login', async () => {
+    process.env.DEV_AUTH_BYPASS = 'false';
+    expect((await http().post('/api/admin/menu-items/apply-weekday').send({})).status).toBe(401);
+  });
+
   it('mantém as rotas públicas abertas sem token', async () => {
     process.env.DEV_AUTH_BYPASS = 'false';
     expect((await http().get('/api/public/menu')).status).toBe(200);
+  });
+});
+
+describe('saúde da API (monitoramento)', () => {
+  it('responde 200 sem token mesmo com a autenticação do painel ligada', async () => {
+    process.env.DEV_AUTH_BYPASS = 'false';
+    try {
+      expect((await http().get('/api/health')).status).toBe(200);
+    } finally {
+      process.env.DEV_AUTH_BYPASS = 'true';
+    }
+  });
+
+  it('GET /api/health responde ok com o banco acessível e sem exigir login', async () => {
+    const r = await http().get('/api/health');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: 'ok', db: 'up' });
+  });
+});
+
+describe('cardápio por dia da semana', () => {
+  it('monta o cardápio do dia ligando só os pratos programados para o dia escolhido', async () => {
+    const seg = await createItem({ name: 'Feijoada', availableToday: false, weekdays: [1, 3] });
+    const qua = await createItem({ name: 'Frango assado', availableToday: true, weekdays: [3] });
+    const r = await http().post('/api/admin/menu-items/apply-weekday').send({ weekday: 1 });
+    expect(r.status).toBe(200);
+    const byId = Object.fromEntries(r.body.items.map((i: { id: string; availableToday: boolean }) => [i.id, i.availableToday]));
+    expect(byId[seg.id]).toBe(true);
+    expect(byId[qua.id]).toBe(false);
+    const menu = await http().get('/api/public/menu');
+    expect(menu.body.items.map((i: { name: string }) => i.name)).toEqual(['Feijoada']);
+  });
+
+  it('sem dia informado usa o dia da semana de hoje (fuso de São Paulo) e liga só os programados', async () => {
+    const hoje = await createItem({ name: 'Do dia', availableToday: false, weekdays: [weekdayBR()] });
+    const outro = await createItem({ name: 'De outro dia', availableToday: true, weekdays: [(weekdayBR() + 1) % 7] });
+    const r = await http().post('/api/admin/menu-items/apply-weekday').send({});
+    expect(r.status).toBe(200);
+    expect(r.body.weekday).toBe(weekdayBR());
+    const byId = Object.fromEntries(r.body.items.map((i: { id: string; availableToday: boolean }) => [i.id, i.availableToday]));
+    expect(byId[hoje.id]).toBe(true);
+    expect(byId[outro.id]).toBe(false);
+  });
+
+  it('recusa (409) montar o cardápio quando nenhum prato está programado e não altera nada', async () => {
+    const item = await createItem({ availableToday: true, weekdays: [] });
+    const r = await http().post('/api/admin/menu-items/apply-weekday').send({ weekday: 2 });
+    expect(r.status).toBe(409);
+    expect(r.body.message).toContain('terça-feira');
+    expect((await http().get('/api/public/menu')).body.items.map((i: { id: string }) => i.id)).toEqual([item.id]);
+  });
+
+  it('com force desliga todos os pratos e o cardápio público fica fechado', async () => {
+    await createItem({ availableToday: true, weekdays: [] });
+    const r = await http().post('/api/admin/menu-items/apply-weekday').send({ weekday: 2, force: true });
+    expect(r.status).toBe(200);
+    const menu = await http().get('/api/public/menu');
+    expect(menu.body.isOpen).toBe(false);
+    expect(menu.body.items).toHaveLength(0);
+  });
+
+  it('rejeita dia da semana inválido e valores fora de 0 a 6', async () => {
+    expect((await http().post('/api/admin/menu-items/apply-weekday').send({ weekday: 7 })).status).toBe(400);
+    expect((await http().post('/api/admin/menu-items').send({ name: 'X', priceCents: 100, weekdays: [8] })).status).toBe(400);
+    expect((await http().post('/api/admin/menu-items').send({ name: 'X', priceCents: 100, weekdays: [1, 1] })).status).toBe(400);
+    expect((await http().post('/api/admin/menu-items').send({ name: 'X', priceCents: 100, weekdays: null })).status).toBe(400);
+    expect((await http().post('/api/admin/menu-items').send({ name: 'X', priceCents: 100, weekdays: '1' })).status).toBe(400);
+    const item = await createItem();
+    expect((await http().patch(`/api/admin/menu-items/${item.id}`).send({ weekdays: null })).status).toBe(400);
+    for (const weekday of [1.5, -1, 'abc']) {
+      expect((await http().post('/api/admin/menu-items/apply-weekday').send({ weekday })).status).toBe(400);
+    }
+  });
+
+  it('permite editar nome, descrição e dias de um prato existente', async () => {
+    const item = await createItem();
+    const r = await http().patch(`/api/admin/menu-items/${item.id}`).send({ name: 'Marmita do Chef', description: 'Arroz, feijão e carne', weekdays: [0, 6] });
+    expect(r.body).toMatchObject({ name: 'Marmita do Chef', description: 'Arroz, feijão e carne', weekdays: [0, 6] });
   });
 });

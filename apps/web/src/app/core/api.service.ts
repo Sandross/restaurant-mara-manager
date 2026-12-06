@@ -31,6 +31,9 @@ export class ApiService {
   updateMenuItem(id: string, b: Partial<T.AdminMenuItem>) {
     return this.http.patch<T.AdminMenuItem>(`${this.base}/admin/menu-items/${id}`, b);
   }
+  applyWeekday(force = false) {
+    return this.http.post<{ weekday: number; weekdayName: string; scheduled: number; items: T.AdminMenuItem[] }>(`${this.base}/admin/menu-items/apply-weekday`, force ? { force: true } : {});
+  }
   deleteMenuItem(id: string) {
     return this.http.delete<void>(`${this.base}/admin/menu-items/${id}`);
   }

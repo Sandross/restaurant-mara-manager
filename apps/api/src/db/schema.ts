@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean, date, index, integer, numeric, pgEnum, pgSequence, pgTable, text, timestamp, uuid,
 } from 'drizzle-orm/pg-core';
@@ -20,6 +21,8 @@ export const menuItems = pgTable('menu_items', {
   priceCents: integer('price_cents').notNull(),
   photoUrl: text('photo_url'),
   availableToday: boolean('available_today').notNull().default(false),
+  /** Dias da semana (0 = domingo ... 6 = sábado) em que o prato entra no cardápio ao "montar o cardápio do dia". */
+  weekdays: integer('weekdays').array().notNull().default(sql`'{}'::integer[]`),
   sortOrder: integer('sort_order').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

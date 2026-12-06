@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { DbModule } from './db/db.module';
 import { StorageModule } from './storage/storage.module';
 import { AdminAuthGuard } from './auth/admin-auth.guard';
+import { HealthController } from './health.controller';
 import { PublicController } from './public/public.controller';
 import { PublicService } from './public/public.service';
 import { MenuItemsController, MenuItemsService } from './admin/menu-items';
@@ -19,7 +20,7 @@ import { EmployeesController, EmployeesService } from './admin/employees';
     StorageModule,
   ],
   controllers: [
-    PublicController, MenuItemsController, UploadsController, AdminOrdersController,
+    HealthController, PublicController, MenuItemsController, UploadsController, AdminOrdersController,
     FinanceController, StockController, EmployeesController,
   ],
   providers: [
