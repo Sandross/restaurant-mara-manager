@@ -8,6 +8,13 @@
       "when": 1796551508537,
       "tag": "0000_tiresome_siren",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796558560618,
+      "tag": "0001_military_hercules",
+      "breakpoints": true
     }
   ]
 }

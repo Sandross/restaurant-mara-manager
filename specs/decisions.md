@@ -22,3 +22,8 @@
 ## 2026-12-06 — Infraestrutura (decidido, ainda não implementado)
 - Front no AWS Amplify Hosting; API como uma única Lambda (NestJS via `serverless-express`) atrás de API Gateway HTTP API; PostgreSQL no Neon; Cognito para a equipe; S3 para fotos dos pratos.
 - Uma só Lambda monolítica: uso de uma pessoa por vez, cold start aceito.
+
+## 2026-12-06 — Cardápio por dia da semana e health check
+- `menu_items.weekdays integer[]` (0 = domingo ... 6 = sábado) guarda em quais dias o prato é servido. O cardápio público continua lendo só `availableToday`; o botão "Montar o cardápio de hoje" (`POST /admin/menu-items/apply-weekday`) copia a programação para `availableToday` do dia. Assim a equipe ainda pode ligar ou desligar um prato à mão no dia (ex.: acabou).
+- Alternativa descartada: filtrar o cardápio público por `weekdays` em tempo de leitura. Impediria desligar um prato programado no próprio dia e mudaria a semântica já testada de `availableToday`.
+- `GET /api/health` faz `select 1` no banco e devolve 503 se ele cair, para o monitor externo detectar queda de API ou de banco.

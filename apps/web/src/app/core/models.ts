@@ -33,6 +33,8 @@ export interface CreateOrderResponse {
 export interface AdminMenuItem extends PublicMenuItem {
   availableToday: boolean;
   sortOrder: number;
+  /** Dias da semana (0 = domingo ... 6 = sábado) em que o prato entra ao montar o cardápio do dia. */
+  weekdays: number[];
 }
 export interface AdminOrder {
   id: string;

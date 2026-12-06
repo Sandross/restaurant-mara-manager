@@ -7,4 +7,5 @@
 - [x] 001-T5 Testes unitários dos selos e `scripts/verify.sh`
 - [x] 001-T5a Revisão independente (REQUEST_CHANGES): cancelar timer e requisição ao fechar o painel, bloquear envio duplo, focar o título da confirmação, validar link do WhatsApp, testes do `CartPanel`, `verify.sh` com `--wait` e checagem de segredos no início
 - [ ] 001-T6 Filtro de pedidos (pendentes de pagamento / a preparar) — sugestão da rodada 2
-- [ ] 001-T7 Cardápio por dia da semana no painel — pedido do cliente
+- [x] 001-T7 Cardápio por dia da semana no painel: dias em cada prato, botão "Montar o cardápio de hoje" (`POST /api/admin/menu-items/apply-weekday`)
+- [x] 001-T8 `GET /api/health` para monitoramento (API + banco)

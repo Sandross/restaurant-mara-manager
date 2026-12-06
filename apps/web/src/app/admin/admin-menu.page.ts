@@ -6,6 +6,7 @@ import { Query, errMsg } from '../core/query';
 import { centsToInput, formatCents, parseToCents } from '../core/money';
 import type { AdminMenuItem } from '../core/models';
 import { ErrorBox, ErrAria, Field, Loading } from '../shared/feedback';
+import { WEEKDAY_LONG, WEEKDAY_SHORT, toggleWeekday, weekdaysLabel } from './weekdays';
 
 @Component({
   selector: 'app-item-editor',
@@ -22,6 +23,17 @@ import { ErrorBox, ErrAria, Field, Loading } from '../shared/feedback';
       <app-field fieldId="mi-price" label="Preço (R$)" [error]="errs().price">
         <input id="mi-price" formControlName="price" class="field" inputmode="decimal" [appErr]="errs().price" />
       </app-field>
+      <fieldset class="mb-4">
+        <legend class="label">Dias da semana em que este prato é servido</legend>
+        <div class="flex flex-wrap gap-2">
+          @for (d of weekdayShort; track $index) {
+            <button type="button" role="checkbox" [attr.aria-checked]="days().includes($index)" [attr.aria-label]="weekdayLong[$index]"
+              class="btn min-w-[52px]" [class]="days().includes($index) ? 'btn-primary' : 'btn-secondary'" (click)="days.set(toggle(days(), $index))">
+              {{ days().includes($index) ? '✓ ' : '' }}{{ d }}
+            </button>
+          }
+        </div>
+      </fieldset>
       <div class="mb-4">
         <label for="mi-photo" class="label">Foto</label>
         @if (photoUrl()) {
@@ -57,6 +69,10 @@ export class ItemEditor implements OnInit {
     price: new FormControl('', { nonNullable: true }),
   });
   protected photoUrl = signal<string | null>(null);
+  protected days = signal<number[]>([]);
+  protected weekdayShort = WEEKDAY_SHORT;
+  protected weekdayLong = WEEKDAY_LONG;
+  protected toggle = toggleWeekday;
   protected errs = signal<{ name?: string; price?: string }>({});
   protected uploading = signal(false);
   protected uploadError = signal('');
@@ -68,6 +84,7 @@ export class ItemEditor implements OnInit {
     if (it) {
       this.form.setValue({ name: it.name, description: it.description ?? '', price: centsToInput(it.priceCents) });
       this.photoUrl.set(it.photoUrl);
+      this.days.set([...(it.weekdays ?? [])]);
     }
   }
 
@@ -99,7 +116,7 @@ export class ItemEditor implements OnInit {
     if (Number.isNaN(parseToCents(v.price))) next.price = 'Informe o preço, por exemplo 22,00.';
     this.errs.set(next);
     if (next.name || next.price) return;
-    const body = { name: v.name.trim(), description: v.description.trim(), priceCents: parseToCents(v.price), photoUrl: this.photoUrl() };
+    const body = { name: v.name.trim(), description: v.description.trim(), priceCents: parseToCents(v.price), photoUrl: this.photoUrl(), weekdays: this.days() };
     const it = this.item();
     this.saving.set(true);
     this.saveError.set('');
@@ -122,6 +139,13 @@ export class ItemEditor implements OnInit {
       <button type="button" class="btn btn-primary" (click)="editing.set('new')">+ Novo prato</button>
     </div>
     <p class="mt-1 text-base text-neutral-300" aria-live="polite">{{ on() }} prato(s) disponível(is) hoje. Toque no botão para ligar ou desligar.</p>
+    <button type="button" class="btn btn-secondary mt-3 w-full min-h-[56px]" [disabled]="applying()" (click)="applyToday()">
+      {{ applying() ? 'Montando...' : 'Montar o cardápio de hoje' }}
+    </button>
+    <p class="mt-1 text-base text-neutral-300">Liga os pratos programados para o dia de hoje e desliga os outros.</p>
+    @if (applied()) {
+      <p role="status" class="mt-2 text-base font-semibold">✓ {{ applied() }}</p>
+    }
     <div class="mt-4">
       @if (editing(); as ed) {
         @for (k of [ed === 'new' ? 'new' : ed.id]; track k) {
@@ -149,6 +173,7 @@ export class ItemEditor implements OnInit {
           <div class="min-w-0 flex-1">
             <p class="text-lg font-bold">{{ i.name }}</p>
             <p class="text-base text-accent">{{ money(i.priceCents) }}</p>
+            <p class="text-base text-neutral-300">{{ label(i.weekdays) }}</p>
             <div class="mt-2 flex flex-wrap gap-2">
               <button type="button" role="switch" [attr.aria-checked]="i.availableToday" [attr.aria-label]="i.name + ' disponível hoje'"
                 class="btn" [class]="i.availableToday ? 'btn-primary' : 'btn-secondary'" (click)="toggle(i)">
@@ -168,6 +193,9 @@ export class AdminMenuPage implements OnInit {
   protected q = new Query(() => this.api.listMenuItems());
   protected editing = signal<AdminMenuItem | 'new' | null>(null);
   protected actionError = signal('');
+  protected applying = signal(false);
+  protected applied = signal('');
+  protected label = weekdaysLabel;
   protected money = formatCents;
   protected on = computed(() => this.q.data()?.filter((i) => i.availableToday).length ?? 0);
 
@@ -183,6 +211,28 @@ export class AdminMenuPage implements OnInit {
       error: (e) => {
         this.actionError.set(errMsg(e));
         this.q.load();
+      },
+    });
+  }
+  /** O servidor decide o dia (fuso de São Paulo); se nenhum prato estiver programado, pede confirmação antes de fechar a loja. */
+  applyToday(force = false) {
+    this.applying.set(true);
+    this.actionError.set('');
+    this.applied.set('');
+    this.api.applyWeekday(force).subscribe({
+      next: (r) => {
+        this.applying.set(false);
+        this.applied.set(`Cardápio de ${r.weekdayName} montado: ${r.scheduled} prato(s) disponível(is).`);
+        this.q.load();
+      },
+      error: (e) => {
+        this.applying.set(false);
+        if (e?.status === 409) {
+          const msg = errMsg(e);
+          if (window.confirm(`${msg} Desligar todos os pratos e fechar o cardápio de hoje?`)) this.applyToday(true);
+          return;
+        }
+        this.actionError.set(errMsg(e));
       },
     });
   }

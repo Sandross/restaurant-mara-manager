@@ -10,3 +10,10 @@ export function dayRange(date: string): { start: Date; end: Date } {
   start.setUTCHours(OFFSET_H);
   return { start, end: new Date(start.getTime() + 24 * 3600_000) };
 }
+
+/** Dia da semana (0 = domingo ... 6 = sábado) no fuso de São Paulo. */
+export function weekdayBR(now = new Date()): number {
+  return new Date(now.getTime() - OFFSET_H * 3600_000).getUTCDay();
+}
+
+export const WEEKDAY_PT = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
